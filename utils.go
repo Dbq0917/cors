@@ -18,9 +18,10 @@ func generateNormalHeaders(c Config) http.Header {
 		exposeHeaders := convert(normalize(c.ExposeHeaders), http.CanonicalHeaderKey)
 		headers.Set("Access-Control-Expose-Headers", strings.Join(exposeHeaders, ","))
 	}
-	if c.AllowAllOrigins {
+	if c.AllowAllOrigins && !c.AllowCredentials {
 		headers.Set("Access-Control-Allow-Origin", "*")
-	} else {
+	}
+	if c.AllowCredentials || !c.AllowAllOrigins {
 		headers.Set("Vary", headerOrigin)
 	}
 	return headers
@@ -50,17 +51,16 @@ func generatePreflightHeaders(c Config) http.Header {
 		headers.Set("Access-Control-Allow-Private-Network", "true")
 	}
 
-	if c.AllowAllOrigins {
+	if c.AllowAllOrigins && !c.AllowCredentials {
 		headers.Set("Access-Control-Allow-Origin", "*")
-	} else {
-		// Always set Vary headers
-		// see https://github.com/rs/cors/issues/10,
-		// https://github.com/rs/cors/commit/dbdca4d95feaa7511a46e6f1efb3b3aa505bc43f#commitcomment-12352001
-
-		headers.Add("Vary", headerOrigin)
-		headers.Add("Vary", "Access-Control-Request-Method")
-		headers.Add("Vary", "Access-Control-Request-Headers")
 	}
+
+	// Always set Vary headers
+	// see https://github.com/rs/cors/issues/10,
+	// https://github.com/rs/cors/commit/dbdca4d95feaa7511a46e6f1efb3b3aa505bc43f#commitcomment-12352001
+	headers.Add("Vary", headerOrigin)
+	headers.Add("Vary", "Access-Control-Request-Method")
+	headers.Add("Vary", "Access-Control-Request-Headers")
 	return headers
 }
 

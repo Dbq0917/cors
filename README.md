@@ -143,14 +143,14 @@ The middleware is controlled via the `cors.Config` struct. All fields are option
 
 | Field                         | Type                        | Default                                                   | Description                                                                                   |
 |-------------------------------|-----------------------------|-----------------------------------------------------------|-----------------------------------------------------------------------------------------------|
-| `AllowAllOrigins`             | `bool`                      | `false`                                                   | If true, allows all origins. Credentials **cannot** be used.                                  |
+| `AllowAllOrigins`             | `bool`                      | `false`                                                   | If true, allows all origins. With `AllowCredentials`, the request origin is echoed instead of `*`. |
 | `AllowOrigins`                | `[]string`                  | `[]`                                                      | List of allowed origins. Supports exact match, `*`, and wildcards.                            |
 | `AllowOriginFunc`             | `func(string) bool`         | `nil`                                                     | Custom function to validate origin. If set, `AllowOrigins` is ignored.                        |
 | `AllowOriginWithContextFunc`  | `func(*gin.Context,string)bool` | `nil`                                               | Like `AllowOriginFunc`, but with request context.                                             |
 | `AllowMethods`                | `[]string`                  | `[]string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}` | Allowed HTTP methods.                                   |
 | `AllowPrivateNetwork`         | `bool`                      | `false`                                                   | Adds [Private Network Access](https://wicg.github.io/private-network-access/) CORS header.    |
 | `AllowHeaders`                | `[]string`                  | `[]`                                                      | List of non-simple headers permitted in requests.                                             |
-| `AllowCredentials`            | `bool`                      | `false`                                                   | Allow cookies, HTTP auth, or client certs. Only if precise origins are used.                  |
+| `AllowCredentials`            | `bool`                      | `false`                                                   | Allow cookies, HTTP auth, or client certs. When combined with all origins, the request origin is echoed. |
 | `ExposeHeaders`               | `[]string`                  | `[]`                                                      | Headers exposed to the browser.                                                               |
 | `MaxAge`                      | `time.Duration`             | `12 * time.Hour`                                          | Cache time for preflight requests.                                                            |
 | `AllowWildcard`               | `bool`                      | `false`                                                   | Enables wildcards in origins (e.g. `https://*.example.com`).                                  |
@@ -165,7 +165,8 @@ The middleware is controlled via the `cors.Config` struct. All fields are option
 ### Notes on Configuration
 
 - Only one of `AllowAllOrigins`, `AllowOrigins`, `AllowOriginFunc`, or `AllowOriginWithContextFunc` should be set.
-- If `AllowAllOrigins` is true, other origin settings are ignored and credentialed requests are not allowed.
+- If `AllowAllOrigins` is true, other origin settings are ignored.
+- If `AllowAllOrigins` and `AllowCredentials` are both true, responses echo the request `Origin` and include `Vary: Origin`.
 - If `AllowWildcard` is enabled, only one `*` is allowed per origin string.
 - Use `AllowBrowserExtensions`, `AllowWebSockets`, or `AllowFiles` to permit non-HTTP(s) protocols as origins.
 - Custom schemas allow, for example, usage in desktop apps via custom URI schemes (`tauri://`, etc.).
@@ -242,5 +243,5 @@ config.AddExposeHeaders("X-Other-Header")
 
 ## Important Notes
 
-- **Enabling all origins disables cookies:** When `AllowAllOrigins` is enabled, Gin cannot set cookies for clients. If you need credential sharing (cookies, authentication headers), **do not** allow all origins.
+- **All origins with credentials:** When both `AllowAllOrigins` and `AllowCredentials` are enabled, the middleware echoes the request origin so credentialed requests work. This accepts credentials from any origin; prefer an explicit allowlist for sensitive endpoints.
 - For detailed documentation and configuration options, see the [GoDoc](https://pkg.go.dev/github.com/gin-contrib/cors).

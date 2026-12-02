@@ -151,6 +151,16 @@ func TestGenerateNormalHeaders(t *testing.T) {
 			1,
 		},
 		{
+			"AllowAllOrigins true with credentials",
+			Config{AllowAllOrigins: true, AllowCredentials: true},
+			map[string]string{
+				testHeaderACAOrigin:                "",
+				"Access-Control-Allow-Credentials": testValueTrue,
+				"Vary":                             "Origin",
+			},
+			2,
+		},
+		{
 			"AllowCredentials true",
 			Config{AllowCredentials: true},
 			map[string]string{"Access-Control-Allow-Credentials": testValueTrue, "Vary": "Origin"},
@@ -193,8 +203,18 @@ func TestGeneratePreflightHeaders(t *testing.T) {
 		{
 			"AllowAllOrigins true",
 			Config{AllowAllOrigins: true},
-			map[string]string{"Access-Control-Allow-Origin": "*", "Vary": ""},
-			1,
+			map[string]string{"Access-Control-Allow-Origin": "*", "Vary": "Origin"},
+			2,
+		},
+		{
+			"AllowAllOrigins true with credentials",
+			Config{AllowAllOrigins: true, AllowCredentials: true},
+			map[string]string{
+				testHeaderACAOrigin:                "",
+				"Access-Control-Allow-Credentials": testValueTrue,
+				"Vary":                             "Origin",
+			},
+			2,
 		},
 		{
 			"AllowCredentials true",
@@ -240,6 +260,11 @@ func TestGeneratePreflightHeaders(t *testing.T) {
 				assert.Equal(t, v, header.Get(k))
 			}
 			assert.Len(t, header, tt.len)
+			assert.Equal(t, []string{
+				"Origin",
+				"Access-Control-Request-Method",
+				"Access-Control-Request-Headers",
+			}, header.Values("Vary"))
 		})
 	}
 }
@@ -570,6 +595,93 @@ func TestPassesAllowAllOrigins(t *testing.T) {
 	assert.Equal(t, "Content-Type,Testheader", w.Header().Get("Access-Control-Allow-Headers"))
 	assert.Equal(t, "36000", w.Header().Get("Access-Control-Max-Age"))
 	assert.Empty(t, w.Header().Get("Access-Control-Allow-Credentials"))
+	assert.Equal(t, []string{
+		"Origin",
+		"Access-Control-Request-Method",
+		"Access-Control-Request-Headers",
+	}, w.Header().Values("Vary"))
+}
+
+func TestAllowAllOriginsWithCredentials(t *testing.T) {
+	tests := []struct {
+		name   string
+		config Config
+	}{
+		{
+			name: "AllowOrigins wildcard",
+			config: Config{
+				AllowOrigins:     []string{"*"},
+				AllowMethods:     []string{http.MethodGet},
+				AllowCredentials: true,
+			},
+		},
+		{
+			name: "AllowOrigins wildcard with whitespace",
+			config: Config{
+				AllowOrigins:     []string{" * "},
+				AllowMethods:     []string{http.MethodGet},
+				AllowCredentials: true,
+			},
+		},
+		{
+			name: "AllowAllOrigins",
+			config: Config{
+				AllowAllOrigins:  true,
+				AllowMethods:     []string{http.MethodGet},
+				AllowCredentials: true,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router := newTestRouter(tt.config)
+			origins := []string{testOriginGoogle, testOriginGitHub}
+
+			for _, origin := range origins {
+				w := performRequest(t, router, http.MethodGet, origin)
+				assert.Equal(t, http.StatusOK, w.Code)
+				assert.Equal(t, testRespGet, w.Body.String())
+				assert.Equal(t, origin, w.Header().Get(testHeaderACAOrigin))
+				assert.Equal(t, testValueTrue, w.Header().Get("Access-Control-Allow-Credentials"))
+				assert.Equal(t, []string{"Origin"}, w.Header().Values("Vary"))
+			}
+
+			for _, origin := range origins {
+				w := performRequest(t, router, http.MethodOptions, origin)
+				assert.Equal(t, http.StatusNoContent, w.Code)
+				assert.Equal(t, origin, w.Header().Get(testHeaderACAOrigin))
+				assert.Equal(t, testValueTrue, w.Header().Get("Access-Control-Allow-Credentials"))
+				assert.Equal(t, []string{
+					"Origin",
+					"Access-Control-Request-Method",
+					"Access-Control-Request-Headers",
+				}, w.Header().Values("Vary"))
+			}
+		})
+	}
+}
+
+func TestAllowOriginsWildcardWithoutCredentials(t *testing.T) {
+	router := newTestRouter(Config{
+		AllowOrigins: []string{"*"},
+		AllowMethods: []string{http.MethodGet},
+	})
+
+	w := performRequest(t, router, http.MethodGet, testOriginGoogle)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "*", w.Header().Get(testHeaderACAOrigin))
+	assert.Empty(t, w.Header().Get("Access-Control-Allow-Credentials"))
+
+	w = performRequest(t, router, http.MethodOptions, testOriginGoogle)
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Equal(t, "*", w.Header().Get(testHeaderACAOrigin))
+	assert.Empty(t, w.Header().Get("Access-Control-Allow-Credentials"))
+	assert.Equal(t, []string{
+		"Origin",
+		"Access-Control-Request-Method",
+		"Access-Control-Request-Headers",
+	}, w.Header().Values("Vary"))
 }
 
 func TestWildcard(t *testing.T) {

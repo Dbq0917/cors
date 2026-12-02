@@ -46,7 +46,8 @@ func newCors(config Config) *cors {
 		panic(err.Error())
 	}
 
-	for _, origin := range config.AllowOrigins {
+	allowOrigins := normalize(config.AllowOrigins)
+	for _, origin := range allowOrigins {
 		if origin == "*" {
 			config.AllowAllOrigins = true
 		}
@@ -61,7 +62,7 @@ func newCors(config Config) *cors {
 		allowOriginWithContextFunc: config.AllowOriginWithContextFunc,
 		allowAllOrigins:            config.AllowAllOrigins,
 		allowCredentials:           config.AllowCredentials,
-		allowOrigins:               normalize(config.AllowOrigins),
+		allowOrigins:               allowOrigins,
 		normalHeaders:              generateNormalHeaders(config),
 		preflightHeaders:           generatePreflightHeaders(config),
 		wildcardOrigins:            config.parseWildcardRules(),
@@ -95,7 +96,7 @@ func (cors *cors) applyCors(c *gin.Context) {
 		cors.handleNormal(c)
 	}
 
-	if !cors.allowAllOrigins {
+	if !cors.allowAllOrigins || cors.allowCredentials {
 		c.Header("Access-Control-Allow-Origin", origin)
 	}
 }

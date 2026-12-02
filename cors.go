@@ -15,10 +15,13 @@ const headerOrigin = "Origin"
 
 // Config represents all available options for the middleware.
 type Config struct {
+	// AllowAllOrigins allows all origins. When AllowCredentials is enabled,
+	// the request origin is echoed instead of "*".
 	AllowAllOrigins bool
 
 	// AllowOrigins is a list of origins a cross-domain request can be executed from.
 	// If the special "*" value is present in the list, all origins will be allowed.
+	// When AllowCredentials is enabled, the request origin is echoed instead of "*".
 	// Default value is []
 	AllowOrigins []string
 
